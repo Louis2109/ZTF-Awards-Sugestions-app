@@ -1,3 +1,5 @@
+import { TRANSLATIONS, type Language } from './i18n';
+
 export type FeedbackCategory = 'Question' | 'Suggestion' | 'General Feedback';
 
 export interface FeedbackCategoryOption {
@@ -6,23 +8,26 @@ export interface FeedbackCategoryOption {
   description: string;
 }
 
-export const FEEDBACK_CATEGORIES: readonly FeedbackCategoryOption[] = [
-  {
-    id: 'Question',
-    label: 'Question',
-    description: 'Ask about the ceremony, program, or award criteria.',
-  },
-  {
-    id: 'Suggestion',
-    label: 'Suggestion',
-    description: 'Propose an improvement or idea for future editions.',
-  },
-  {
-    id: 'General Feedback',
-    label: 'General Feedback',
-    description: 'Share your impressions or appreciation with the team.',
-  },
-] as const;
+export function getFeedbackCategories(lang: Language = 'en'): readonly FeedbackCategoryOption[] {
+  const dict = TRANSLATIONS[lang].categories;
+  return [
+    {
+      id: 'Question',
+      label: dict.Question.label,
+      description: dict.Question.description,
+    },
+    {
+      id: 'Suggestion',
+      label: dict.Suggestion.label,
+      description: dict.Suggestion.description,
+    },
+    {
+      id: 'General Feedback',
+      label: dict['General Feedback'].label,
+      description: dict['General Feedback'].description,
+    },
+  ];
+}
 
 export const WHATSAPP_NUMBER = '237670973535';
 export const WHATSAPP_BASE_URL = `https://wa.me/${WHATSAPP_NUMBER}`;
@@ -39,20 +44,21 @@ export interface ValidationResult {
   error: string | null;
 }
 
-export function validateFeedbackInput(input: FeedbackInput): ValidationResult {
+export function validateFeedbackInput(input: FeedbackInput, lang: Language = 'en'): ValidationResult {
+  const dict = TRANSLATIONS[lang].form;
   const trimmedMessage = input.message.trim();
 
   if (!trimmedMessage) {
     return {
       valid: false,
-      error: 'Please enter your question, suggestion, or feedback before continuing.',
+      error: dict.emptyMessageError,
     };
   }
 
   if (input.message.length > MAX_MESSAGE_LENGTH) {
     return {
       valid: false,
-      error: `Your message cannot exceed ${MAX_MESSAGE_LENGTH} characters.`,
+      error: dict.maxLengthError(MAX_MESSAGE_LENGTH),
     };
   }
 
@@ -62,21 +68,39 @@ export function validateFeedbackInput(input: FeedbackInput): ValidationResult {
   };
 }
 
-export function resolveParticipantName(rawName: string): string {
+export function resolveParticipantName(rawName: string, lang: Language = 'en'): string {
   const trimmed = rawName.trim();
-  return trimmed.length > 0 ? trimmed : 'Anonymous';
+  if (trimmed.length > 0) return trimmed;
+  return lang === 'fr' ? 'Anonyme' : 'Anonymous';
 }
 
-export function formatWhatsAppMessage(input: FeedbackInput): string {
-  const participantName = resolveParticipantName(input.name);
+export function formatWhatsAppMessage(input: FeedbackInput, lang: Language = 'en'): string {
+  const participantName = resolveParticipantName(input.name, lang);
   const cleanMessage = input.message.trim();
+  const categoryLabel = TRANSLATIONS[lang].categories[input.category].label;
+
+  if (lang === 'fr') {
+    return [
+      "Bonjour au Comité d'Organisation des ZTF Awards,",
+      '',
+      'Je souhaite partager la contribution suivante.',
+      '',
+      `Catégorie : ${categoryLabel}`,
+      `Nom : ${participantName}`,
+      '',
+      'Message :',
+      cleanMessage,
+      '',
+      'Merci.',
+    ].join('\n');
+  }
 
   return [
     'Hello ZTF Awards Organizing Committee,',
     '',
     'I would like to share the following contribution.',
     '',
-    `Category: ${input.category}`,
+    `Category: ${categoryLabel}`,
     `Name: ${participantName}`,
     '',
     'Message:',
@@ -86,7 +110,7 @@ export function formatWhatsAppMessage(input: FeedbackInput): string {
   ].join('\n');
 }
 
-export function buildWhatsAppUrl(input: FeedbackInput): string {
-  const formattedMessage = formatWhatsAppMessage(input);
+export function buildWhatsAppUrl(input: FeedbackInput, lang: Language = 'en'): string {
+  const formattedMessage = formatWhatsAppMessage(input, lang);
   return `${WHATSAPP_BASE_URL}?text=${encodeURIComponent(formattedMessage)}`;
 }

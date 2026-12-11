@@ -12,19 +12,18 @@ import {
 } from 'lucide-react';
 import {
   buildWhatsAppUrl,
-  FEEDBACK_CATEGORIES,
   formatWhatsAppMessage,
+  getFeedbackCategories,
   MAX_MESSAGE_LENGTH,
   resolveParticipantName,
   validateFeedbackInput,
   type FeedbackCategory,
+  type FeedbackInput,
 } from '../utils/feedback';
+import { TRANSLATIONS, type Language } from '../utils/i18n';
 
-interface SubmittedPayload {
-  category: FeedbackCategory;
-  resolvedName: string;
-  formattedMessage: string;
-  whatsappUrl: string;
+interface FeedbackFormSectionProps {
+  lang: Language;
 }
 
 const CATEGORY_ICONS: Record<FeedbackCategory, typeof HelpCircle> = {
@@ -33,22 +32,33 @@ const CATEGORY_ICONS: Record<FeedbackCategory, typeof HelpCircle> = {
   'General Feedback': MessageSquare,
 };
 
-export function FeedbackFormSection() {
+export function FeedbackFormSection({ lang }: FeedbackFormSectionProps) {
   const [category, setCategory] = useState<FeedbackCategory>('Question');
   const [name, setName] = useState('');
   const [message, setMessage] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [submitted, setSubmitted] = useState<SubmittedPayload | null>(null);
+  const [hasError, setHasError] = useState(false);
+  const [errorType, setErrorType] = useState<'empty' | 'tooLong' | null>(null);
+  const [submittedInput, setSubmittedInput] = useState<FeedbackInput | null>(null);
 
   const messageTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const t = TRANSLATIONS[lang];
+  const categories = getFeedbackCategories(lang);
 
   const remainingChars = MAX_MESSAGE_LENGTH - message.length;
   const isNearLimit = remainingChars <= 150;
 
+  const activeErrorMessage =
+    hasError && errorType === 'empty'
+      ? t.form.emptyMessageError
+      : hasError && errorType === 'tooLong'
+        ? t.form.maxLengthError(MAX_MESSAGE_LENGTH)
+        : null;
+
   const handleMessageChange = (value: string) => {
     setMessage(value);
-    if (error && value.trim().length > 0) {
-      setError(null);
+    if (hasError && value.trim().length > 0 && value.length <= MAX_MESSAGE_LENGTH) {
+      setHasError(false);
+      setErrorType(null);
     }
   };
 
@@ -65,40 +75,47 @@ export function FeedbackFormSection() {
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    const validation = validateFeedbackInput({ category, name, message });
+    const input: FeedbackInput = { category, name, message };
+    const validation = validateFeedbackInput(input, lang);
+
     if (!validation.valid) {
-      setError(validation.error);
+      setHasError(true);
+      setErrorType(message.trim().length === 0 ? 'empty' : 'tooLong');
       messageTextareaRef.current?.focus();
       return;
     }
 
-    const input = { category, name, message };
-    const formattedMessage = formatWhatsAppMessage(input);
-    const whatsappUrl = buildWhatsAppUrl(input);
-    const resolvedName = resolveParticipantName(name);
-
-    setError(null);
-    setSubmitted({
-      category,
-      resolvedName,
-      formattedMessage,
-      whatsappUrl,
-    });
+    const whatsappUrl = buildWhatsAppUrl(input, lang);
+    setHasError(false);
+    setErrorType(null);
+    setSubmittedInput(input);
 
     launchWhatsAppUrl(whatsappUrl);
   };
 
   const handleEditMessage = () => {
-    setSubmitted(null);
+    setSubmittedInput(null);
   };
 
   const handleStartOver = () => {
-    setSubmitted(null);
+    setSubmittedInput(null);
     setCategory('Question');
     setName('');
     setMessage('');
-    setError(null);
+    setHasError(false);
+    setErrorType(null);
   };
+
+  const submittedCategoryLabel = submittedInput
+    ? t.categories[submittedInput.category].label
+    : '';
+  const submittedResolvedName = submittedInput
+    ? resolveParticipantName(submittedInput.name, lang)
+    : '';
+  const submittedFormattedMessage = submittedInput
+    ? formatWhatsAppMessage(submittedInput, lang)
+    : '';
+  const submittedWhatsappUrl = submittedInput ? buildWhatsAppUrl(submittedInput, lang) : '';
 
   return (
     <section
@@ -111,44 +128,46 @@ export function FeedbackFormSection() {
         <aside className="order-2 lg:order-1 lg:col-span-5 space-y-6 lg:pt-2">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#8C6A10]">
-              Organizing Committee Desk
+              {t.aside.eyebrow}
             </p>
             <h2
               id="feedback-section-heading"
               className="mt-2 font-sans text-2xl sm:text-[1.75rem] font-bold text-[#111111] tracking-tight"
               style={{ textWrap: 'balance' }}
             >
-              Send Your Contribution
+              {t.aside.heading}
             </h2>
             <p className="mt-3 text-sm sm:text-base text-[#57534E] leading-relaxed">
-              Every question and suggestion goes directly to the ZTF Awards organizing team so we can
-              respond promptly and elevate each edition.
+              {t.aside.description}
             </p>
           </div>
 
           <div className="border-t border-[#E5E0D5] pt-6 space-y-4">
-            <h3 className="text-sm font-semibold text-[#111111]">How it works</h3>
+            <h3 className="text-sm font-semibold text-[#111111]">{t.aside.howItWorks}</h3>
             <ol className="space-y-3 text-sm text-[#57534E]">
               <li className="flex items-start gap-3">
                 <span className="font-semibold text-[#8C6A10] tabular-nums shrink-0">01.</span>
-                <span>Choose whether you are asking a question, proposing a suggestion, or sharing feedback.</span>
+                <span>{t.aside.step1}</span>
               </li>
               <li className="flex items-start gap-3">
                 <span className="font-semibold text-[#8C6A10] tabular-nums shrink-0">02.</span>
-                <span>Optionally include your name, or leave it blank to contribute anonymously.</span>
+                <span>{t.aside.step2}</span>
               </li>
               <li className="flex items-start gap-3">
                 <span className="font-semibold text-[#8C6A10] tabular-nums shrink-0">03.</span>
                 <span>
-                  Tap <strong className="font-semibold text-[#111111]">Continue on WhatsApp</strong>, then press{' '}
-                  <strong className="font-semibold text-[#111111]">Send</strong> inside WhatsApp to deliver your message.
+                  {t.aside.step3Before}
+                  <strong className="font-semibold text-[#111111]">{t.aside.step3Action}</strong>
+                  {t.aside.step3Middle}
+                  <strong className="font-semibold text-[#111111]">{t.aside.step3Send}</strong>
+                  {t.aside.step3After}
                 </span>
               </li>
             </ol>
           </div>
 
           <div className="border-t border-[#E5E0D5] pt-5 text-xs text-[#6B655D] space-y-1">
-            <p className="font-medium text-[#111111]">Official Committee WhatsApp</p>
+            <p className="font-medium text-[#111111]">{t.aside.officialWhatsapp}</p>
             <p className="tabular-nums">+237 670 973 535</p>
           </div>
         </aside>
@@ -156,7 +175,7 @@ export function FeedbackFormSection() {
         {/* Right Form / Confirmation Card (appears first on mobile for immediate QR access) */}
         <div className="order-1 lg:order-2 lg:col-span-7">
           <div className="bg-white border border-[#E5E0D5] rounded-2xl p-6 sm:p-8 lg:p-10 shadow-[0_8px_30px_rgba(17,17,17,0.04)]">
-            {submitted ? (
+            {submittedInput ? (
               <div
                 className="space-y-6"
                 role="region"
@@ -173,12 +192,12 @@ export function FeedbackFormSection() {
                       id="whatsapp-ready-heading"
                       className="font-sans text-xl sm:text-2xl font-bold text-[#111111] tracking-tight"
                     >
-                      Your message is ready for WhatsApp
+                      {t.handoff.heading}
                     </h3>
                     <p className="mt-1.5 text-sm sm:text-base text-[#57534E] leading-relaxed">
-                      WhatsApp will open with your contribution prefilled. Please remember to press{' '}
-                      <strong className="font-semibold text-[#111111]">Send</strong> inside WhatsApp to transmit it
-                      to the organizing committee.
+                      {t.handoff.descriptionBefore}
+                      <strong className="font-semibold text-[#111111]">{t.handoff.descriptionSend}</strong>
+                      {t.handoff.descriptionAfter}
                     </p>
                   </div>
                 </div>
@@ -186,27 +205,29 @@ export function FeedbackFormSection() {
                 <div className="bg-[#FAF8F3] border border-[#E5E0D5] rounded-xl p-4 sm:p-5 space-y-3">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#57534E]">
                     <span>
-                      Category: <strong className="text-[#111111] font-semibold">{submitted.category}</strong>
+                      {t.handoff.categoryMeta}{' '}
+                      <strong className="text-[#111111] font-semibold">{submittedCategoryLabel}</strong>
                     </span>
                     <span aria-hidden="true">·</span>
                     <span>
-                      Name: <strong className="text-[#111111] font-semibold">{submitted.resolvedName}</strong>
+                      {t.handoff.nameMeta}{' '}
+                      <strong className="text-[#111111] font-semibold">{submittedResolvedName}</strong>
                     </span>
                   </div>
                   <pre className="whitespace-pre-wrap break-words font-sans text-sm text-[#292524] leading-relaxed border-t border-[#E5E0D5] pt-3">
-                    {submitted.formattedMessage}
+                    {submittedFormattedMessage}
                   </pre>
                 </div>
 
                 <div className="space-y-3 pt-1">
                   <a
-                    href={submitted.whatsappUrl}
+                    href={submittedWhatsappUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     data-testid="open-whatsapp-link"
                     className="w-full inline-flex items-center justify-center gap-2 min-h-[52px] px-6 py-3.5 rounded-xl bg-[#111111] text-white font-semibold text-sm sm:text-base hover:bg-[#262624] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37] focus-visible:ring-offset-2"
                   >
-                    <span>Open WhatsApp &amp; Press Send</span>
+                    <span>{t.handoff.openWhatsappButton}</span>
                     <ArrowUpRight className="w-4 h-4 text-[#D4AF37] shrink-0" aria-hidden="true" />
                   </a>
 
@@ -217,7 +238,7 @@ export function FeedbackFormSection() {
                       className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl border border-[#D8D1C3] bg-white text-[#111111] text-sm font-medium hover:bg-[#FAF8F3] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]"
                     >
                       <Edit3 className="w-4 h-4 text-[#57534E] shrink-0" aria-hidden="true" />
-                      <span>Edit Message</span>
+                      <span>{t.handoff.editButton}</span>
                     </button>
                     <button
                       type="button"
@@ -225,7 +246,7 @@ export function FeedbackFormSection() {
                       className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl border border-[#D8D1C3] bg-white text-[#57534E] text-sm font-medium hover:bg-[#FAF8F3] hover:text-[#111111] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]"
                     >
                       <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      <span>Write New Feedback</span>
+                      <span>{t.handoff.newFeedbackButton}</span>
                     </button>
                   </div>
                 </div>
@@ -235,14 +256,14 @@ export function FeedbackFormSection() {
                 {/* Field 1: Feedback Category */}
                 <fieldset>
                   <legend className="block text-sm font-semibold text-[#111111] mb-3">
-                    Feedback category
+                    {t.form.categoryLegend}
                   </legend>
                   <div
                     role="radiogroup"
-                    aria-label="Feedback category"
+                    aria-label={t.form.categoryLegend}
                     className="grid grid-cols-1 sm:grid-cols-3 gap-3"
                   >
-                    {FEEDBACK_CATEGORIES.map((option) => {
+                    {categories.map((option) => {
                       const isSelected = category === option.id;
                       const Icon = CATEGORY_ICONS[option.id];
 
@@ -301,8 +322,8 @@ export function FeedbackFormSection() {
                 {/* Field 2: Full Name (Optional) */}
                 <div>
                   <label htmlFor="participant-name" className="block text-sm font-semibold text-[#111111]">
-                    Full name{' '}
-                    <span className="font-normal text-[#736D65] text-xs">(Optional)</span>
+                    {t.form.nameLabel}{' '}
+                    <span className="font-normal text-[#736D65] text-xs">{t.form.nameOptional}</span>
                   </label>
                   <input
                     id="participant-name"
@@ -312,7 +333,7 @@ export function FeedbackFormSection() {
                     maxLength={120}
                     value={name}
                     onChange={(event) => setName(event.target.value)}
-                    placeholder="Enter your name"
+                    placeholder={t.form.namePlaceholder}
                     className="mt-2 w-full min-h-[48px] px-4 py-3 rounded-xl border border-[#DDD6C7] bg-white text-[#111111] placeholder:text-[#969087] text-base focus:outline-none focus:border-[#111111] focus:ring-2 focus:ring-[#D4AF37]/40 transition-colors"
                   />
                 </div>
@@ -321,8 +342,8 @@ export function FeedbackFormSection() {
                 <div>
                   <div className="flex items-baseline justify-between gap-4">
                     <label htmlFor="feedback-message" className="block text-sm font-semibold text-[#111111]">
-                      Message{' '}
-                      <span className="font-normal text-[#8C6A10] text-xs">(Required)</span>
+                      {t.form.messageLabel}{' '}
+                      <span className="font-normal text-[#8C6A10] text-xs">{t.form.messageRequired}</span>
                     </label>
                     <span
                       id="message-counter"
@@ -343,24 +364,26 @@ export function FeedbackFormSection() {
                     maxLength={MAX_MESSAGE_LENGTH}
                     value={message}
                     onChange={(event) => handleMessageChange(event.target.value)}
-                    placeholder="Write your question or suggestion here..."
-                    aria-invalid={Boolean(error)}
-                    aria-describedby={error ? 'message-error message-counter' : 'message-counter'}
+                    placeholder={t.form.messagePlaceholder}
+                    aria-invalid={Boolean(activeErrorMessage)}
+                    aria-describedby={
+                      activeErrorMessage ? 'message-error message-counter' : 'message-counter'
+                    }
                     className={`mt-2 w-full px-4 py-3.5 rounded-xl border bg-white text-[#111111] placeholder:text-[#969087] text-base leading-relaxed resize-y min-h-[140px] focus:outline-none focus:ring-2 transition-colors ${
-                      error
+                      activeErrorMessage
                         ? 'border-[#B91C1C] focus:border-[#B91C1C] focus:ring-[#B91C1C]/20'
                         : 'border-[#DDD6C7] focus:border-[#111111] focus:ring-[#D4AF37]/40'
                     }`}
                   />
 
-                  {error && (
+                  {activeErrorMessage && (
                     <div
                       id="message-error"
                       role="alert"
                       className="mt-2.5 flex items-start gap-2 text-sm text-[#B91C1C]"
                     >
                       <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-                      <span>{error}</span>
+                      <span>{activeErrorMessage}</span>
                     </div>
                   )}
                 </div>
@@ -368,16 +391,16 @@ export function FeedbackFormSection() {
                 {/* Pre-redirect WhatsApp Instruction & Submit CTA */}
                 <div className="pt-1 space-y-4">
                   <p className="text-xs sm:text-sm text-[#57534E] leading-relaxed bg-[#FAF8F3] border border-[#E5E0D5] rounded-xl px-4 py-3">
-                    WhatsApp will open with your message prefilled. You will simply need to press{' '}
-                    <strong className="font-semibold text-[#111111]">Send</strong> in WhatsApp to submit your
-                    contribution.
+                    {t.form.preRedirectBefore}
+                    <strong className="font-semibold text-[#111111]">{t.form.preRedirectSend}</strong>
+                    {t.form.preRedirectAfter}
                   </p>
 
                   <button
                     type="submit"
                     className="w-full inline-flex items-center justify-center gap-2.5 min-h-[52px] px-6 py-3.5 rounded-xl bg-[#111111] text-white font-semibold text-base tracking-wide hover:bg-[#232320] active:scale-[0.99] transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37] focus-visible:ring-offset-2"
                   >
-                    <span>Continue on WhatsApp</span>
+                    <span>{t.form.submitButton}</span>
                     <ArrowUpRight className="w-4 h-4 text-[#D4AF37] shrink-0" aria-hidden="true" />
                   </button>
                 </div>

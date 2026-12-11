@@ -9,22 +9,20 @@ import {
   WHATSAPP_BASE_URL,
 } from './feedback';
 
-test('validateFeedbackInput rejects empty and whitespace-only messages', () => {
-  const emptyResult = validateFeedbackInput({
-    category: 'Question',
-    name: 'Alice',
-    message: '',
-  });
+test('validateFeedbackInput rejects empty and whitespace-only messages in EN and FR', () => {
+  const emptyResult = validateFeedbackInput(
+    { category: 'Question', name: 'Alice', message: '' },
+    'en',
+  );
   assert.equal(emptyResult.valid, false);
-  assert.ok(emptyResult.error);
+  assert.ok(emptyResult.error?.includes('Please enter'));
 
-  const whitespaceResult = validateFeedbackInput({
-    category: 'Suggestion',
-    name: '',
-    message: '   \n\t  ',
-  });
-  assert.equal(whitespaceResult.valid, false);
-  assert.ok(whitespaceResult.error);
+  const emptyFrench = validateFeedbackInput(
+    { category: 'Suggestion', name: '', message: '   \n\t  ' },
+    'fr',
+  );
+  assert.equal(emptyFrench.valid, false);
+  assert.ok(emptyFrench.error?.includes('Veuillez saisir'));
 });
 
 test('validateFeedbackInput rejects messages longer than MAX_MESSAGE_LENGTH', () => {
@@ -49,21 +47,24 @@ test('validateFeedbackInput accepts valid messages up to MAX_MESSAGE_LENGTH', ()
   assert.equal(result.error, null);
 });
 
-test('resolveParticipantName falls back to Anonymous when blank', () => {
-  assert.equal(resolveParticipantName(''), 'Anonymous');
-  assert.equal(resolveParticipantName('   '), 'Anonymous');
-  assert.equal(resolveParticipantName('  Jean-Paul  '), 'Jean-Paul');
+test('resolveParticipantName falls back to Anonymous or Anonyme when blank', () => {
+  assert.equal(resolveParticipantName('', 'en'), 'Anonymous');
+  assert.equal(resolveParticipantName('   ', 'fr'), 'Anonyme');
+  assert.equal(resolveParticipantName('  Jean-Paul  ', 'fr'), 'Jean-Paul');
 });
 
-test('formatWhatsAppMessage builds exact template for named and anonymous submissions', () => {
-  const anonymousMessage = formatWhatsAppMessage({
-    category: 'Suggestion',
-    name: '',
-    message: 'Could we have simultaneous translation?\nThank you!',
-  });
+test('formatWhatsAppMessage builds exact EN and FR templates', () => {
+  const anonymousEn = formatWhatsAppMessage(
+    {
+      category: 'Suggestion',
+      name: '',
+      message: 'Could we have simultaneous translation?\nThank you!',
+    },
+    'en',
+  );
 
   assert.equal(
-    anonymousMessage,
+    anonymousEn,
     [
       'Hello ZTF Awards Organizing Committee,',
       '',
@@ -79,23 +80,29 @@ test('formatWhatsAppMessage builds exact template for named and anonymous submis
     ].join('\n'),
   );
 
-  const namedMessage = formatWhatsAppMessage({
-    category: 'General Feedback',
-    name: 'Dr. Hélène Ndi',
-    message: 'Cérémonie remarquable & inspirante.',
-  });
+  const anonymousFr = formatWhatsAppMessage(
+    {
+      category: 'General Feedback',
+      name: '',
+      message: 'Cérémonie inspirante.',
+    },
+    'fr',
+  );
 
-  assert.ok(namedMessage.includes('Category: General Feedback'));
-  assert.ok(namedMessage.includes('Name: Dr. Hélène Ndi'));
-  assert.ok(namedMessage.includes('Cérémonie remarquable & inspirante.'));
+  assert.ok(anonymousFr.includes("Bonjour au Comité d'Organisation des ZTF Awards,"));
+  assert.ok(anonymousFr.includes('Catégorie : Avis général'));
+  assert.ok(anonymousFr.includes('Nom : Anonyme'));
 });
 
 test('buildWhatsAppUrl encodes accents, symbols, and line breaks cleanly', () => {
-  const url = buildWhatsAppUrl({
-    category: 'Question',
-    name: 'Élodie & Marc',
-    message: 'Ligne 1 : à bientôt!\nLigne 2 : 100% satisfait?',
-  });
+  const url = buildWhatsAppUrl(
+    {
+      category: 'Question',
+      name: 'Élodie & Marc',
+      message: 'Ligne 1 : à bientôt!\nLigne 2 : 100% satisfait?',
+    },
+    'fr',
+  );
 
   assert.ok(url.startsWith(`${WHATSAPP_BASE_URL}?text=`));
   const encodedQuery = url.split('?text=')[1];
@@ -104,10 +111,13 @@ test('buildWhatsAppUrl encodes accents, symbols, and line breaks cleanly', () =>
   const decoded = decodeURIComponent(encodedQuery);
   assert.equal(
     decoded,
-    formatWhatsAppMessage({
-      category: 'Question',
-      name: 'Élodie & Marc',
-      message: 'Ligne 1 : à bientôt!\nLigne 2 : 100% satisfait?',
-    }),
+    formatWhatsAppMessage(
+      {
+        category: 'Question',
+        name: 'Élodie & Marc',
+        message: 'Ligne 1 : à bientôt!\nLigne 2 : 100% satisfait?',
+      },
+      'fr',
+    ),
   );
 });
