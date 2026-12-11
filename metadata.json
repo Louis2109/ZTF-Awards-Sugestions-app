@@ -1,0 +1,6 @@
+{
+  "name": "ZTF Awards — Your Suggestions",
+  "description": "Official event feedback and Q&A platform for the ZTF Awards (Prix d'Excellence Zacharias Tanee Fomum).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
